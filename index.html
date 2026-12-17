@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F2F4F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17171C" media="(prefers-color-scheme: dark)">
+<title>2027 연봉 실수령액 계산기 | 4대보험·소득세 반영</title>
+<meta name="description" content="2027년 4대보험 요율(국민연금 10%, 건강보험 7.19%, 장기요양 13.90%, 고용보험 0.9%)과 근로소득 간이세액표로 연봉 실수령액을 계산합니다. 부양가족·자녀 수, 비과세 식대 반영.">
+<meta property="og:title" content="2027 연봉 실수령액 계산기">
+<meta property="og:description" content="2027년 요율로 계산하는 월 실수령액 · 4대보험 · 소득세 상세 내역">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════════
+     광고 슬롯 A (상단)
+     · 앱인토스(WebView 미니앱): 이 div 안을 비워 두고
+       app.js의 initTossAds()에서 Ads.attachBanner(adGroupId, '#ad-slot-top')로 부착합니다.
+     · 웹(애드센스): 이 div를 <ins class="adsbygoogle" …> 블록으로 교체합니다.
+     · 광고가 없으면(hidden) 영역을 차지하지 않습니다. 빈 공간을 남기지 마세요.
+     ══════════════════════════════════════════════════════════════ -->
+<div class="ad-slot" id="ad-slot-top" hidden aria-hidden="true"></div>
+
+<main class="app">
+
+  <header class="app-head">
+    <p class="brand">스펙노트</p>
+    <h1>2027 연봉 실수령액 계산기</h1>
+    <p class="sub">4대보험과 소득세를 빼고, 통장에 들어오는 금액</p>
+  </header>
+
+  <!-- ── 입력 카드 ─────────────────────────────────────────── -->
+  <section class="card">
+    <div class="seg" role="tablist" aria-label="계산 방향">
+      <button class="seg-btn is-on" id="mode-gross" role="tab" aria-selected="true">연봉으로 계산</button>
+      <button class="seg-btn" id="mode-net" role="tab" aria-selected="false">실수령액으로 역산</button>
+    </div>
+
+    <!-- 연봉 입력 -->
+    <div id="panel-gross">
+      <div class="field-head">
+        <span class="field-label">세전 연봉</span>
+        <span class="field-hint">만원 단위</span>
+      </div>
+      <div class="amount">
+        <input type="number" id="annual-input" class="amount-input" inputmode="numeric"
+               min="1000" max="30000" step="10" value="5000" aria-label="세전 연봉(만원)">
+        <span class="amount-unit">만원</span>
+      </div>
+      <input type="range" id="annual-slider" class="slider" min="1000" max="20000" step="10" value="5000"
+             aria-label="세전 연봉 슬라이더">
+      <div class="range-ends"><span>1,000만</span><span>2억</span></div>
+      <div class="chips" id="annual-chips">
+        <button class="chip" data-annual="3000">3,000만</button>
+        <button class="chip" data-annual="4000">4,000만</button>
+        <button class="chip" data-annual="5000">5,000만</button>
+        <button class="chip" data-annual="6000">6,000만</button>
+        <button class="chip" data-annual="8000">8,000만</button>
+        <button class="chip" data-annual="10000">1억</button>
+      </div>
+    </div>
+
+    <!-- 실수령액 역산 -->
+    <div id="panel-net" hidden>
+      <div class="field-head">
+        <span class="field-label">월 실수령액</span>
+        <span class="field-hint">통장에 들어오는 금액</span>
+      </div>
+      <div class="amount">
+        <input type="number" id="net-input" class="amount-input" inputmode="numeric"
+               min="100" max="2000" step="10" value="300" aria-label="월 실수령액(만원)">
+        <span class="amount-unit">만원</span>
+      </div>
+      <input type="range" id="net-slider" class="slider" min="150" max="1200" step="10" value="300"
+             aria-label="월 실수령액 슬라이더">
+      <div class="range-ends"><span>150만</span><span>1,200만</span></div>
+      <p class="note" id="net-reverse-note">같은 조건에서 이 금액을 받으려면 필요한 세전 연봉을 찾습니다.</p>
+    </div>
+
+    <hr class="rule">
+
+    <!-- 부양가족·자녀 -->
+    <div class="stepper-row">
+      <div class="stepper-label">
+        <span>공제대상 가족 수</span>
+        <span class="stepper-sub">본인 포함</span>
+      </div>
+      <div class="stepper" data-stepper="family">
+        <button class="step-btn" id="family-minus" aria-label="가족 수 줄이기">−</button>
+        <output id="family-value" aria-live="polite">1</output>
+        <button class="step-btn" id="family-plus" aria-label="가족 수 늘리기">+</button>
+      </div>
+    </div>
+
+    <div class="stepper-row">
+      <div class="stepper-label">
+        <span>8~20세 자녀 수</span>
+        <span class="stepper-sub">자녀세액공제 반영</span>
+      </div>
+      <div class="stepper">
+        <button class="step-btn" id="child-minus" aria-label="자녀 수 줄이기">−</button>
+        <output id="child-value" aria-live="polite">0</output>
+        <button class="step-btn" id="child-plus" aria-label="자녀 수 늘리기">+</button>
+      </div>
+    </div>
+
+    <div class="stepper-row">
+      <div class="stepper-label">
+        <span>비과세 식대 20만원</span>
+        <span class="stepper-sub">연봉에 포함된 경우</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="meal-toggle" checked aria-label="비과세 식대 20만원 적용">
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+      </label>
+    </div>
+  </section>
+
+  <!-- ── 결과 카드 ─────────────────────────────────────────── -->
+  <section class="card result" id="result-card">
+    <p class="result-label" id="result-label">월 실수령액</p>
+    <p class="result-big"><span id="result-main">0</span><span class="won" id="result-unit">원</span></p>
+    <p class="result-annual" id="result-sub">연 실수령액 <strong>0</strong>원</p>
+
+    <div class="result-meta">
+      <div class="meta-box">
+        <span class="meta-label">세전 연봉</span>
+        <span class="meta-value" id="meta-gross">0원</span>
+      </div>
+      <div class="meta-box">
+        <span class="meta-label">월 공제 합계</span>
+        <span class="meta-value" id="meta-deduction">0원</span>
+      </div>
+      <div class="meta-box">
+        <span class="meta-label">공제율</span>
+        <span class="meta-value" id="meta-rate">0%</span>
+      </div>
+    </div>
+
+    <p class="delta" id="delta-2026" hidden></p>
+
+    <button class="copy-btn" id="copy-btn" type="button">
+      <span class="copy-ico" aria-hidden="true">⧉</span> 결과 한 줄 복사
+    </button>
+  </section>
+
+  <!-- ── 상세 내역 ─────────────────────────────────────────── -->
+  <section class="card">
+    <h2 class="card-title">공제 내역 <span class="title-sub">월 기준</span></h2>
+    <ul class="breakdown" id="breakdown"><!-- app.js가 채웁니다 --></ul>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       광고 슬롯 B (중단, 상세 내역 아래)
+       · 위 A 슬롯과 같은 방식으로 부착합니다. 두 슬롯에 서로 다른
+         광고 그룹 ID를 쓰고, 하나만 써도 됩니다.
+       ══════════════════════════════════════════════════════════════ -->
+  <div class="ad-slot" id="ad-slot-mid" hidden aria-hidden="true"></div>
+
+  <!-- ── 연봉 구간 비교 ─────────────────────────────────────── -->
+  <section class="card">
+    <h2 class="card-title">연봉 구간 비교 <span class="title-sub">같은 조건 기준</span></h2>
+    <div class="table-wrap">
+      <table class="compare">
+        <thead>
+          <tr>
+            <th scope="col">세전 연봉</th>
+            <th scope="col">월 실수령</th>
+            <th scope="col">월 공제</th>
+            <th scope="col">실수령률</th>
+          </tr>
+        </thead>
+        <tbody id="compare-body"><!-- app.js가 채웁니다 --></tbody>
+      </table>
+    </div>
+    <p class="note">가족 수·자녀 수·식대 설정을 바꾸면 표도 함께 다시 계산됩니다.</p>
+  </section>
+
+  <!-- ── 블로그 연결 ───────────────────────────────────────── -->
+  <a class="cta" href="https://rich176.tistory.com" target="_blank" rel="noopener">
+    <span class="cta-text">
+      <strong>절세·연말정산 팁 더 보기</strong>
+      <span>머니스펙노트에서 확인하세요</span>
+    </span>
+    <span class="cta-arrow" aria-hidden="true">→</span>
+  </a>
+
+  <!-- ── 계산 기준 ─────────────────────────────────────────── -->
+  <section class="card basis">
+    <h2 class="card-title">계산 기준 <span class="title-sub">2027년 1월 1일 시행</span></h2>
+
+    <div class="change-box">
+      <p class="change-title">2026년과 달라진 점</p>
+      <ul>
+        <li><b>국민연금 4.75% → 5.0%</b> — 연금개혁에 따라 2027년 보험료율 10.0%(근로자 절반). 월 보수 300만원이면 +7,500원</li>
+        <li><b>장기요양 13.14% → 13.90%</b> — 2026.10.30. 장기요양위원회 의결. 월 보수 300만원이면 +820원</li>
+        <li><b>건강보험 7.19% 동결</b> — 2026.9.8. 건정심 의결. 근로자 몫 3.595% 그대로</li>
+        <li><b>소득세율·과세표준 8구간 그대로</b>, 비과세 식대 월 20만원도 유지</li>
+      </ul>
+    </div>
+
+    <dl class="basis-list">
+      <div><dt>국민연금</dt><dd>기준소득월액 × 5.0% (근로자 부담, 2027년 보험료율 10%)</dd></div>
+      <div><dt>건강보험</dt><dd>보수월액 × 3.595% (보험료율 7.19%의 절반)</dd></div>
+      <div><dt>장기요양</dt><dd>건강보험료(본인 몫) × 13.90%</dd></div>
+      <div><dt>고용보험</dt><dd>보수월액 × 0.9% (실업급여 1.8%의 절반)</dd></div>
+      <div><dt>소득세</dt><dd>근로소득 간이세액표(2026.2.27. 개정) − 자녀 공제</dd></div>
+      <div><dt>지방소득세</dt><dd>소득세의 10%</dd></div>
+    </dl>
+
+    <details class="basis-detail">
+      <summary>계산 가정과 출처</summary>
+      <ul>
+        <li>연봉을 12로 나눈 금액을 월 보수로 봅니다. 상여·수당은 연봉에 포함된 것으로 가정합니다.</li>
+        <li>국민연금 기준소득월액은 1,000원 미만을 버리고 하한 41만원·상한 659만원을 적용합니다(2026.7.1~2027.6.30 고시).</li>
+        <li>국민연금·건강보험은 전년도 소득으로 정해진 기준소득월액·보수월액으로 부과됩니다. 그래서 연봉이 막 오른 해에는 실제 공제액이 이 계산과 다를 수 있습니다.</li>
+        <li>보험료는 공단 방식대로 항목별로 10원 미만을 버립니다. 건강보험료는 하한 10,080원·상한 4,591,740원(본인 몫)을 적용합니다.</li>
+        <li>2027년 건강보험료 상·하한은 2026년 12월 17일 현재 고시 전이어서 2026년 값을 그대로 썼습니다.</li>
+        <li>소득세는 2027년분 간이세액표가 아직 개정되지 않아(2027년 2월 개정 예정) 2026.3.1. 시행 표로 계산했습니다. 표가 개정되면 소득세가 조금 달라질 수 있습니다.</li>
+        <li>자녀 공제는 현행 표 기준(8~20세)입니다. 2027년 귀속분부터 자녀세액공제 대상이 10세 이상으로 바뀌어(2026.12.2. 국회 본회의 의결), 2027년 2월 간이세액표 개정에 반영될 수 있습니다.</li>
+        <li>고용보험료율은 현행 1.8%(근로자 0.9%)로 계산했습니다. 2.0%(근로자 1.0%) 인상안은 시행령 공포 전입니다.</li>
+        <li>산재보험료는 근로자가 부담하지 않아 넣지 않았습니다.</li>
+        <li>실제 급여는 회사의 보수월액 신고, 연말정산, 각종 수당·상여에 따라 달라집니다. 참고용으로만 사용하세요.</li>
+      </ul>
+      <p class="basis-src">
+        근거: 국민연금법 부칙(법률 제20903호) · 국민건강보험법 시행령 제44조 ·
+        노인장기요양보험법 시행령(2026.10.30. 장기요양위원회 의결) · 고용산재보험료징수법 시행령 제12조 ·
+        소득세법 시행령 별표2(근로소득 간이세액표) · 보건복지부고시 제2026-31호, 제2025-222호
+      </p>
+      <p class="basis-src">기준일 2026년 12월 17일 · 2027년 1월 1일 시행 기준</p>
+    </details>
+  </section>
+
+  <footer class="foot">
+    <p>스펙노트 · 2027 연봉 실수령액 계산기</p>
+    <p class="foot-small">계산 결과는 참고용이며 법적 효력이 없습니다.</p>
+  </footer>
+</main>
+
+<!-- ══════════════════════════════════════════════════════════════
+     광고 슬롯 C (하단 고정형이 필요할 때)
+     · 고정형은 본문 가림이 있을 수 있어 기본은 숨김 처리했습니다.
+     ══════════════════════════════════════════════════════════════ -->
+<div class="ad-slot ad-slot-bottom" id="ad-slot-bottom" hidden aria-hidden="true"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
